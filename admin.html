@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ניהול · מיטב המוחות</title>
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#07061a" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    main.wide { max-width: 1040px; }
+    .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .spread { justify-content: space-between; }
+    .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin: 10px 0 24px; }
+    .page-head h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 24px; }
+    .stat { padding: 20px; border-radius: 18px; background: var(--card); border: 1px solid var(--border); backdrop-filter: blur(20px); }
+    .stat .num { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+    .stat .lbl { color: var(--muted); font-size: 14px; }
+    .list { display: grid; gap: 12px; }
+    .s-item { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; padding: 18px 20px; border-radius: 18px; background: var(--card); border: 1px solid var(--border); backdrop-filter: blur(20px); transition: border-color .2s, transform .2s; }
+    .s-item:hover { border-color: var(--border-2); }
+    .s-item.active { background: linear-gradient(var(--card-solid), var(--card-solid)) padding-box, var(--grad) border-box; border: 1.5px solid transparent; }
+    .s-num { width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center; font-weight: 800; font-size: 22px; background: var(--surface-2); letter-spacing: -0.03em; }
+    .active .s-num { background: var(--grad); color: #120d33; }
+    .s-title { font-weight: 600; font-size: 17px; }
+    .s-meta { color: var(--muted); font-size: 13px; display: flex; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
+    .s-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .live { color: var(--ok); border-color: rgba(52, 211, 153, .3); background: rgba(52, 211, 153, .08); }
+    .empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+    .empty .big-emoji { font-size: 52px; }
+
+    label.field { display: block; margin-bottom: 18px; }
+    label.field > span { display: block; font-size: 14px; color: var(--muted); margin-bottom: 8px; font-weight: 500; }
+    .grid2 { display: grid; grid-template-columns: 140px 1fr; gap: 14px; }
+    .toggles { display: grid; gap: 10px; margin: 6px 0 8px; }
+    .toggle { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 15px; background: var(--surface); border: 1px solid var(--border); cursor: pointer; }
+    .toggle input { display: none; }
+    .switch { flex: none; width: 46px; height: 26px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border-2); position: relative; transition: background .2s; }
+    .switch::after { content: ""; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .25s cubic-bezier(.2, 1.4, .4, 1); }
+    .toggle input:checked + .switch { background: var(--grad); border-color: transparent; }
+    .toggle input:checked + .switch::after { transform: translateX(-20px); }
+    .toggle b { display: block; font-weight: 600; font-size: 15px; }
+    .toggle small { color: var(--muted); font-size: 13px; }
+
+    .q-card { padding: 18px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 14px; }
+    .q-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .q-badge { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-weight: 700; font-size: 14px; background: var(--grad); color: #120d33; flex: none; }
+    .q-card-head select { width: auto; padding: 8px 12px; font-size: 14px; border-radius: 11px; }
+    .q-card-head .spacer { flex: 1; }
+    .q-card textarea.input.opts { min-height: 120px; }
+    .mini-check { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); cursor: pointer; }
+    .mini-check input { accent-color: var(--violet); width: 16px; height: 16px; }
+    .add-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .add-btn { flex: 1; min-width: 180px; padding: 16px; border-radius: 16px; border: 1.5px dashed var(--border-2); color: var(--muted); font-weight: 600; transition: all .2s; }
+    .add-btn:hover { border-color: var(--violet); color: var(--text); background: var(--surface); }
+    .notice { padding: 14px 16px; border-radius: 14px; background: rgba(251, 191, 36, .08); border: 1px solid rgba(251, 191, 36, .25); color: #fde68a; font-size: 14px; margin-bottom: 18px; }
+    .sticky-bar { position: sticky; bottom: 16px; margin-top: 20px; display: flex; gap: 10px; justify-content: flex-start; padding: 12px; border-radius: 18px; background: rgba(15, 12, 46, .85); backdrop-filter: blur(16px); border: 1px solid var(--border-2); box-shadow: var(--shadow); z-index: 5; }
+
+    .res-q { margin-bottom: 26px; }
+    .res-q h3 { font-size: 17px; font-weight: 600; margin-bottom: 12px; }
+    .texts { display: grid; gap: 8px; max-height: 360px; overflow: auto; }
+    .texts div { padding: 12px 16px; border-radius: 13px; background: var(--surface); border: 1px solid var(--border); font-size: 15px; white-space: pre-wrap; word-break: break-word; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: start; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 500; font-size: 13px; }
+    td code { font-family: ui-monospace, monospace; font-size: 12px; padding: 2px 7px; border-radius: 6px; background: var(--surface-2); color: var(--cyan); }
+
+    .modal-bg { position: fixed; inset: 0; background: rgba(4, 3, 15, .7); backdrop-filter: blur(6px); display: grid; place-items: center; z-index: 60; padding: 16px; animation: fadeIn .25s both; }
+    .modal { width: 100%; max-width: 440px; }
+
+    @media (max-width: 640px) {
+      .s-item { grid-template-columns: auto 1fr; }
+      .s-actions { grid-column: 1 / -1; justify-content: flex-start; }
+      .grid2 { grid-template-columns: 1fr; }
+      .s-num { width: 50px; height: 50px; font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg"><div class="grid"></div><div class="blob b1"></div><div class="blob b2"></div></div>
+
+  <header class="topbar" style="max-width:1040px">
+    <a class="brand" href="admin.html">
+      <div class="brand-logo">🧠</div>
+      <div>מיטב המוחות<small>לוח ניהול</small></div>
+    </a>
+    <div class="row" id="topActions"></div>
+  </header>
+
+  <main class="wide"><div id="app"><div class="spinner"></div></div></main>
+  <div class="toast" id="toast"></div>
+  <div id="modalRoot"></div>
+
+  <script src="config.js"></script>
+  <script src="api.js"></script>
+  <script>
+    const app = document.getElementById("app");
+    const LETTERS = ["א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט", "י", "כ", "ל", "מ", "נ", "ס", "ע", "פ", "צ", "ק", "ר"];
+    let PW = null;
+    try { PW = sessionStorage.getItem("mm_admin"); } catch {}
+
+    function toast(msg, err) {
+      const t = document.getElementById("toast");
+      t.textContent = msg; t.className = "toast show" + (err ? " err" : "");
+      clearTimeout(t._h); t._h = setTimeout(() => (t.className = "toast"), 3000);
+    }
+    const fmt = (d) => new Date(d).toLocaleString("he-IL", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+    const fmtDate = (d) => new Date(d).toLocaleDateString("he-IL", { day: "numeric", month: "long", year: "numeric" });
+    const uid = () => "q" + Math.random().toString(36).slice(2, 8);
+    async function guard(fn) {
+      try { return await fn(); }
+      catch (e) {
+        if (/סיסמה שגויה/.test(e.message)) { logout(); toast("נדרשת התחברות מחדש", true); }
+        else toast(e.message, true);
+        throw e;
+      }
+    }
+    function setTop(html) { document.getElementById("topActions").innerHTML = html; }
+    function logout() { PW = null; try { sessionStorage.removeItem("mm_admin"); } catch {} renderLogin(); }
+
+    // ---------- התחברות ----------
+    function renderLogin() {
+      setTop(`<a class="btn btn-ghost btn-sm" href="./">לדף הסקר ↗</a>`);
+      app.innerHTML = `<div class="card fade-in" style="max-width:440px;margin:40px auto 0">
+        <div class="center">
+          <div class="big-emoji">🔐</div>
+          <h2>כניסת מנהל</h2>
+          <p class="lead">רק למי שמנהל את הסקר.</p>
+        </div>
+        <form id="loginForm" style="margin-top:26px">
+          <input class="input" type="password" id="pw" placeholder="סיסמה" autocomplete="current-password" required />
+          <button class="btn btn-primary" style="width:100%;margin-top:14px" id="loginBtn">כניסה</button>
+          ${API.DEMO ? `<p class="hint center" style="margin-top:14px">מצב הדגמה · סיסמה: admin1234</p>` : ""}
+        </form></div>`;
+      const pw = document.getElementById("pw"); pw.focus();
+      document.getElementById("loginForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const b = document.getElementById("loginBtn"); b.disabled = true; b.textContent = "בודק...";
+        try { await API.login(pw.value); PW = pw.value; try { sessionStorage.setItem("mm_admin", PW); } catch {} renderDashboard(); }
+        catch (err) { toast(err.message, true); b.disabled = false; b.textContent = "כניסה"; pw.select(); }
+      };
+    }
+
+    // ---------- דשבורד ----------
+    async function renderDashboard() {
+      setTop(`${API.DEMO ? `<span class="pill warn"><span class="dot"></span> מצב הדגמה</span>` : ""}
+        <a class="btn btn-ghost btn-sm" href="./" target="_blank">לדף הסקר ↗</a>
+        <button class="btn btn-ghost btn-sm" onclick="openSettings()">⚙️</button>
+        <button class="btn btn-ghost btn-sm" onclick="logout()">יציאה</button>`);
+      app.innerHTML = `<div class="spinner"></div>`;
+      const list = await guard(() => API.listSurveys(PW));
+      const active = list.find((s) => s.is_active);
+      const total = list.reduce((a, s) => a + s.responses, 0);
+      app.innerHTML = `<div class="fade-in">
+        <div class="page-head">
+          <div><div class="eyebrow">לוח ניהול</div><h1>הסקרים של <span class="gradient-text">מיטב המוחות</span></h1></div>
+          <button class="btn btn-primary" onclick="renderEditor()">＋ סקר חדש</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="num">${list.length}</div><div class="lbl">סקרים</div></div>
+          <div class="stat"><div class="num gradient-text">${active ? "#" + active.number : "—"}</div><div class="lbl">הסקר הפעיל</div></div>
+          <div class="stat"><div class="num">${active ? active.responses : 0}</div><div class="lbl">הצבעות בסקר הפעיל</div></div>
+          <div class="stat"><div class="num">${total}</div><div class="lbl">סה״כ הצבעות</div></div>
+        </div>
+        ${list.length ? `<div class="list">${list.map(item).join("")}</div>` :
+          `<div class="card empty"><div class="big-emoji">🧪</div><h2 style="color:var(--text)">עוד אין סקרים</h2><p style="margin:8px 0 22px">צרו את סקר מיטב המוחות הראשון</p><button class="btn btn-primary" onclick="renderEditor()">＋ סקר חדש</button></div>`}
+      </div>`;
+    }
+    function item(s) {
+      return `<div class="s-item ${s.is_active ? "active" : ""}">
+        <div class="s-num">#${s.number}</div>
+        <div>
+          <div class="row" style="gap:10px"><span class="s-title">${esc(s.title)}</span>
+            ${s.is_active ? `<span class="pill live"><span class="dot"></span> פעיל עכשיו</span>` : `<span class="pill off"><span class="dot"></span> סגור</span>`}</div>
+          <div class="s-meta"><span>🗳️ ${s.responses} הצבעות</span><span>📝 ${s.question_count} שאלות</span><span>📅 ${fmtDate(s.created_at)}</span>${s.strict_ip ? "<span>🌐 הצבעה אחת ל-IP</span>" : "<span>📱 הצבעה אחת למכשיר</span>"}</div>
+        </div>
+        <div class="s-actions">
+          <button class="btn btn-ghost btn-sm" onclick="renderResults(${s.id})">📊 תוצאות</button>
+          <button class="btn btn-ghost btn-sm" onclick="renderEditor(${s.id})">✏️ עריכה</button>
+          ${s.is_active ? `<button class="btn btn-ghost btn-sm" onclick="toggleActive(${s.id}, false)">⏸ סגירה</button>`
+                        : `<button class="btn btn-primary btn-sm" onclick="toggleActive(${s.id}, true)">▶ הפעלה</button>`}
+          <button class="btn btn-danger btn-sm btn-icon" title="מחיקה" onclick="delSurvey(${s.id}, ${s.number})">🗑</button>
+        </div>
+      </div>`;
+    }
+    async function toggleActive(id, a) {
+      await guard(() => API.setActive(PW, id, a));
+      toast(a ? "הסקר פעיל! כל סקר אחר נסגר ✅" : "הסקר נסגר");
+      renderDashboard();
+    }
+    function delSurvey(id, n) {
+      confirmModal(`למחוק את סקר #${n}?`, "כל ההצבעות שלו יימחקו לצמיתות. אי אפשר לבטל.", "מחיקה", async () => {
+        await guard(() => API.deleteSurvey(PW, id)); toast("הסקר נמחק"); renderDashboard();
+      });
+    }
+
+    // ---------- עורך ----------
+    let E = null;
+    async function renderEditor(id) {
+      app.innerHTML = `<div class="spinner"></div>`;
+      let responses = 0;
+      if (id) {
+        const d = await guard(() => API.getSurvey(PW, id));
+        E = JSON.parse(JSON.stringify(d.survey)); responses = d.responses.length;
+      } else {
+        E = { title: "", description: "", number: "", strict_ip: true, show_results: true,
+              questions: [{ id: uid(), type: "choice", text: "", required: true, options: [] }] };
+      }
+      E._responses = responses;
+      drawEditor();
+    }
+    function drawEditor() {
+      app.innerHTML = `<div class="fade-in">
+        <div class="page-head">
+          <div><button class="btn btn-ghost btn-sm" onclick="renderDashboard()">→ חזרה</button>
+            <h1 style="margin-top:14px">${E.id ? `עריכת סקר <span class="gradient-text">#${E.number}</span>` : `סקר <span class="gradient-text">חדש</span>`}</h1></div>
+        </div>
+        ${E._responses ? `<div class="notice">⚠️ לסקר הזה כבר יש ${E._responses} הצבעות. שינוי סדר או מחיקה של אפשרויות ישבש את התוצאות — עדיף רק לתקן ניסוח.</div>` : ""}
+        <div class="card" style="margin-bottom:18px">
+          <div class="grid2">
+            <label class="field"><span>מספר סקר</span><input class="input" id="f_number" type="number" min="1" placeholder="אוטומטי" value="${esc(E.number)}"></label>
+            <label class="field"><span>כותרת</span><input class="input" id="f_title" maxlength="120" placeholder="למשל: מי המוח של השבוע?" value="${esc(E.title)}"></label>
+          </div>
+          <label class="field"><span>תיאור קצר (לא חובה)</span><input class="input" id="f_desc" maxlength="240" placeholder="משפט שיופיע מתחת לכותרת" value="${esc(E.description || "")}"></label>
+          <div class="toggles">
+            <label class="toggle"><input type="checkbox" id="f_strict" ${E.strict_ip ? "checked" : ""}><span class="switch"></span>
+              <span><b>הצבעה אחת לכל IP</b><small>כבוי = הצבעה אחת לכל מכשיר. אם כולם מצביעים מה-WiFi של בית הספר — כבו את זה!</small></span></label>
+            <label class="toggle"><input type="checkbox" id="f_show" ${E.show_results ? "checked" : ""}><span class="switch"></span>
+              <span><b>להציג תוצאות לתלמידים</b><small>אחרי שהצביעו, יראו את אחוזי ההצבעה בכל שאלה</small></span></label>
+          </div>
+        </div>
+        <h2 style="margin:28px 0 14px">שאלות</h2>
+        <div id="qs">${E.questions.map(qCard).join("")}</div>
+        <div class="add-row">
+          <button class="add-btn" onclick="addQ('choice')">＋ שאלה אמריקאית</button>
+          <button class="add-btn" onclick="addQ('text')">＋ שאלה פתוחה</button>
+        </div>
+        <div class="sticky-bar">
+          <button class="btn btn-primary" id="saveBtn" onclick="saveSurvey(false)">💾 שמירה</button>
+          ${!E.is_active ? `<button class="btn btn-ghost" onclick="saveSurvey(true)">שמירה והפעלה ▶</button>` : ""}
+          <button class="btn btn-ghost" onclick="renderDashboard()">ביטול</button>
+        </div>
+      </div>`;
+    }
+    function qCard(q, i) {
+      const n = E.questions.length;
+      return `<div class="q-card" data-i="${i}">
+        <div class="q-card-head">
+          <span class="q-badge">${i + 1}</span>
+          <select class="input" onchange="syncQs(); E.questions[${i}].type=this.value; drawEditor()">
+            <option value="choice" ${q.type === "choice" ? "selected" : ""}>בחירה מרשימה</option>
+            <option value="text" ${q.type === "text" ? "selected" : ""}>תשובה פתוחה</option>
+          </select>
+          <label class="mini-check"><input type="checkbox" class="q-req" ${q.required !== false ? "checked" : ""}> חובה</label>
+          <span class="spacer"></span>
+          <button class="btn btn-ghost btn-sm btn-icon" title="למעלה" ${i === 0 ? "disabled" : ""} onclick="moveQ(${i},-1)">↑</button>
+          <button class="btn btn-ghost btn-sm btn-icon" title="למטה" ${i === n - 1 ? "disabled" : ""} onclick="moveQ(${i},1)">↓</button>
+          <button class="btn btn-danger btn-sm btn-icon" title="מחיקה" ${n === 1 ? "disabled" : ""} onclick="delQ(${i})">✕</button>
+        </div>
+        <input class="input q-text" maxlength="200" placeholder="מה השאלה?" value="${esc(q.text)}">
+        ${q.type === "choice" ? `<textarea class="input opts" style="margin-top:10px" placeholder="אפשרות בכל שורה&#10;למשל:&#10;דנה&#10;יואב&#10;נועה">${esc((q.options || []).join("\n"))}</textarea>
+          <div class="hint" style="margin-top:6px">כל שורה = אפשרות. אפשר להדביק רשימת תלמידים שלמה.</div>` : ""}
+      </div>`;
+    }
+    function syncQs() {
+      document.querySelectorAll(".q-card").forEach((el) => {
+        const q = E.questions[+el.dataset.i];
+        q.text = el.querySelector(".q-text").value;
+        q.required = el.querySelector(".q-req").checked;
+        const o = el.querySelector(".opts");
+        q.options = o ? o.value.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 40) : [];
+      });
+      const v = (id) => document.getElementById(id);
+      if (v("f_title")) {
+        E.title = v("f_title").value; E.description = v("f_desc").value; E.number = v("f_number").value;
+        E.strict_ip = v("f_strict").checked; E.show_results = v("f_show").checked;
+      }
+    }
+    function addQ(type) { syncQs(); E.questions.push({ id: uid(), type, text: "", required: type === "choice", options: [] }); drawEditor(); setTimeout(() => { const c = document.querySelectorAll(".q-card"); c[c.length - 1].scrollIntoView({ behavior: "smooth", block: "center" }); c[c.length - 1].querySelector(".q-text").focus({ preventScroll: true }); }, 50); }
+    function delQ(i) { syncQs(); E.questions.splice(i, 1); drawEditor(); }
+    function moveQ(i, d) { syncQs(); const q = E.questions.splice(i, 1)[0]; E.questions.splice(i + d, 0, q); drawEditor(); }
+    async function saveSurvey(activate) {
+      syncQs();
+      if (!E.title.trim()) return toast("צריך כותרת לסקר", true);
+      for (const [i, q] of E.questions.entries()) {
+        if (!q.text.trim()) return toast(`לשאלה ${i + 1} חסר טקסט`, true);
+        if (q.type === "choice" && q.options.length < 2) return toast(`בשאלה ${i + 1} צריך לפחות 2 אפשרויות`, true);
+      }
+      const payload = { id: E.id || null, number: E.number ? +E.number : null, title: E.title.trim(), description: E.description.trim(),
+        strict_ip: E.strict_ip, show_results: E.show_results,
+        questions: E.questions.map((q) => ({ id: q.id, type: q.type, text: q.text.trim(), required: q.required, options: q.options })) };
+      const b = document.getElementById("saveBtn"); b.disabled = true;
+      try {
+        const id = await guard(() => API.saveSurvey(PW, payload));
+        if (activate) await guard(() => API.setActive(PW, id, true));
+        toast(activate ? "נשמר והופעל! 🚀" : "נשמר ✅");
+        renderDashboard();
+      } catch { b.disabled = false; }
+    }
+
+    // ---------- תוצאות ----------
+    let R = null;
+    async function renderResults(id) {
+      app.innerHTML = `<div class="spinner"></div>`;
+      R = await guard(() => API.getSurvey(PW, id));
+      const s = R.survey, rs = R.responses;
+      const counts = {};
+      s.questions.forEach((q) => { counts[q.id] = {}; rs.forEach((r) => { const v = r.answers[q.id]; if (v !== undefined) counts[q.id][v] = (counts[q.id][v] || 0) + 1; }); });
+      app.innerHTML = `<div class="fade-in">
+        <div class="page-head">
+          <div><button class="btn btn-ghost btn-sm" onclick="renderDashboard()">→ חזרה</button>
+            <div class="eyebrow" style="margin-top:14px">תוצאות</div>
+            <h1>סקר מיטב המוחות <span class="gradient-text">#${s.number}</span></h1>
+            <p class="lead" style="margin-top:4px">${esc(s.title)}</p></div>
+          <div class="row"><button class="btn btn-ghost btn-sm" onclick="renderResults(${s.id})">↻ רענון</button><button class="btn btn-ghost btn-sm" onclick="exportCsv()">⬇ ייצוא CSV</button></div>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="num gradient-text">${rs.length}</div><div class="lbl">הצביעו</div></div>
+          <div class="stat"><div class="num">${new Set(rs.map((r) => r.ip_tag)).size}</div><div class="lbl">חיבורי רשת שונים</div></div>
+          <div class="stat"><div class="num" style="font-size:20px;padding:8px 0">${rs[0] ? fmt(rs[0].created_at) : "—"}</div><div class="lbl">הצבעה אחרונה</div></div>
+        </div>
+        <div class="card" style="margin-bottom:18px">
+          ${s.questions.map((q, i) => `<div class="res-q"><h3>${i + 1}. ${esc(q.text)}</h3>
+            ${q.type === "choice" ? renderBars(q, counts[q.id]) :
+              (() => { const t = rs.map((r) => r.answers[q.id]).filter(Boolean); return t.length ? `<div class="texts">${t.map((x) => `<div>${esc(x)}</div>`).join("")}</div>` : `<p class="hint">אין עדיין תשובות</p>`; })()}
+          </div>`).join("")}
+        </div>
+        <div class="card">
+          <div class="row spread" style="margin-bottom:14px"><h3 style="font-size:18px">כל ההצבעות</h3><span class="hint">מזהה = קטע מגיבוב ה-IP (לא ה-IP עצמו)</span></div>
+          ${rs.length ? `<div class="table-wrap"><table><thead><tr><th>זמן</th><th>מזהה רשת</th><th>תשובות</th><th></th></tr></thead><tbody>
+            ${rs.map((r) => `<tr><td style="white-space:nowrap">${fmt(r.created_at)}</td><td><code>${esc(r.ip_tag)}</code></td>
+              <td>${s.questions.map((q) => { const v = r.answers[q.id]; if (v === undefined) return ""; return `<div><span style="color:var(--muted)">${esc(q.text.slice(0, 26))}:</span> ${esc(q.type === "choice" ? q.options[v] : v)}</div>`; }).join("")}</td>
+              <td><button class="btn btn-danger btn-sm" onclick="delResp(${r.id})">מחיקה</button></td></tr>`).join("")}
+          </tbody></table></div>` : `<p class="hint">אף אחד עוד לא הצביע</p>`}
+        </div>
+      </div>`;
+    }
+    function delResp(id) {
+      confirmModal("למחוק את ההצבעה?", "מי שהצביע יוכל להצביע שוב מאותו חיבור.", "מחיקה", async () => {
+        await guard(() => API.deleteResponse(PW, id)); toast("ההצבעה נמחקה"); renderResults(R.survey.id);
+      });
+    }
+    function exportCsv() {
+      const s = R.survey;
+      const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const rows = [["זמן", "מזהה רשת", ...s.questions.map((q) => q.text)].map(cell).join(",")];
+      R.responses.forEach((r) => rows.push([fmt(r.created_at), r.ip_tag, ...s.questions.map((q) => { const v = r.answers[q.id]; return v === undefined ? "" : q.type === "choice" ? q.options[v] : v; })].map(cell).join(",")));
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(["﻿" + rows.join("\n")], { type: "text/csv;charset=utf-8" }));
+      a.download = `מיטב-המוחות-${s.number}.csv`; a.click();
+    }
+
+    // ---------- מודלים ----------
+    function closeModal() { document.getElementById("modalRoot").innerHTML = ""; }
+    function confirmModal(title, text, okLabel, onOk) {
+      document.getElementById("modalRoot").innerHTML = `<div class="modal-bg" onclick="if(event.target===this)closeModal()">
+        <div class="card modal fade-in center"><div class="big-emoji">⚠️</div><h2>${esc(title)}</h2><p class="lead">${esc(text)}</p>
+          <div class="row" style="justify-content:center;margin-top:24px"><button class="btn btn-danger" id="okBtn">${esc(okLabel)}</button><button class="btn btn-ghost" onclick="closeModal()">ביטול</button></div></div></div>`;
+      document.getElementById("okBtn").onclick = async () => { closeModal(); try { await onOk(); } catch {} };
+    }
+    function openSettings() {
+      document.getElementById("modalRoot").innerHTML = `<div class="modal-bg" onclick="if(event.target===this)closeModal()">
+        <form class="card modal fade-in" id="pwForm"><h2>החלפת סיסמה</h2><p class="lead" style="margin-bottom:20px">מומלץ להחליף את סיסמת ברירת המחדל.</p>
+          <label class="field"><span>סיסמה חדשה</span><input class="input" type="password" id="np1" minlength="6" required autocomplete="new-password"></label>
+          <label class="field"><span>שוב, ליתר ביטחון</span><input class="input" type="password" id="np2" minlength="6" required autocomplete="new-password"></label>
+          <div class="row"><button class="btn btn-primary">שמירה</button><button type="button" class="btn btn-ghost" onclick="closeModal()">ביטול</button></div></form></div>`;
+      document.getElementById("pwForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const a = document.getElementById("np1").value, b = document.getElementById("np2").value;
+        if (a !== b) return toast("הסיסמאות לא תואמות", true);
+        try { await guard(() => API.changePassword(PW, a)); PW = a; try { sessionStorage.setItem("mm_admin", a); } catch {} closeModal(); toast("הסיסמה עודכנה 🔐"); } catch {}
+      };
+    }
+
+    PW ? renderDashboard().catch(() => {}) : renderLogin();
+  </script>
+</body>
+</html>

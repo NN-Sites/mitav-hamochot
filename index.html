@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>סקר מיטב המוחות</title>
+  <meta name="description" content="הסקר השבועי של הכיתה — אנונימי, מהיר וכיפי." />
+  <meta name="theme-color" content="#07061a" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg"><div class="grid"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+  <canvas id="confetti"></canvas>
+
+  <header class="topbar">
+    <a class="brand" href="./">
+      <div class="brand-logo">🧠</div>
+      <div>מיטב המוחות<small>הסקר השבועי של הכיתה</small></div>
+    </a>
+    <span class="pill" id="statusPill"><span class="dot"></span> אנונימי · בלי שמות</span>
+  </header>
+
+  <main>
+    <div id="app"><div class="spinner"></div></div>
+    <p class="footer">ההצבעה מזוהה לפי חיבור הרשת בלבד — לא נשמר שם ולא נשמרת כתובת IP גלויה.</p>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="config.js"></script>
+  <script src="api.js"></script>
+  <script>
+    const app = document.getElementById("app");
+    const LETTERS = ["א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט", "י", "כ", "ל", "מ", "נ", "ס", "ע", "פ", "צ", "ק", "ר"];
+    let S = { survey: null, step: -1, answers: {} };
+
+    if (API.DEMO) {
+      const p = document.getElementById("statusPill");
+      p.className = "pill warn"; p.innerHTML = '<span class="dot"></span> מצב הדגמה';
+    }
+
+    function toast(msg, err) {
+      const t = document.getElementById("toast");
+      t.textContent = msg; t.className = "toast show" + (err ? " err" : "");
+      clearTimeout(t._h); t._h = setTimeout(() => (t.className = "toast"), 3200);
+    }
+    const view = (html) => { app.innerHTML = `<div class="card fade-in">${html}</div>`; window.scrollTo({ top: 0, behavior: "smooth" }); };
+
+    async function boot() {
+      try {
+        const d = await API.getActive();
+        if (!d.survey) return renderNone();
+        S.survey = d.survey;
+        S.survey.questions = S.survey.questions || [];
+        if (d.voted) return renderDone(d.results, true);
+        renderIntro();
+      } catch (e) {
+        view(`<div class="state-box"><div class="big-emoji">⚡</div><h2>משהו השתבש</h2><p class="lead">${esc(e.message)}</p>
+          <div style="margin-top:24px"><button class="btn btn-ghost" onclick="location.reload()">לנסות שוב</button></div></div>`);
+      }
+    }
+
+    function renderNone() {
+      view(`<div class="state-box">
+        <div class="big-emoji">💤</div>
+        <h2>אין סקר פעיל כרגע</h2>
+        <p class="lead">הסקר הבא של מיטב המוחות יעלה בקרוב. תחזרו לבדוק!</p>
+      </div>`);
+    }
+
+    function renderIntro() {
+      const s = S.survey, n = s.questions.length;
+      view(`<div class="center">
+        <div class="eyebrow">הסקר השבועי</div>
+        <h1 class="hero">סקר <span class="gradient-text">מיטב המוחות</span></h1>
+        <div class="issue"><span>#</span>${s.number}</div>
+        <h2 style="margin-top:18px">${esc(s.title)}</h2>
+        ${s.description ? `<p class="lead">${esc(s.description)}</p>` : ""}
+        <div class="intro-meta">
+          <span class="pill">📝 ${n} ${n === 1 ? "שאלה" : "שאלות"}</span>
+          <span class="pill">⏱️ פחות מדקה</span>
+          <span class="pill">🕶️ אנונימי</span>
+        </div>
+        <button class="btn btn-primary btn-lg" id="startBtn">בואו נתחיל ←</button>
+      </div>`);
+      document.getElementById("startBtn").onclick = () => { S.step = 0; renderQuestion(); };
+    }
+
+    function canAdvance(q) {
+      const a = S.answers[q.id];
+      if (q.type === "choice") return a !== undefined || q.required === false;
+      return !q.required || (a && a.trim().length > 0);
+    }
+
+    function renderQuestion() {
+      const qs = S.survey.questions, q = qs[S.step], i = S.step, last = i === qs.length - 1;
+      const pct = Math.round((i / qs.length) * 100);
+      let body;
+      if (q.type === "choice") {
+        body = `<div class="options">${q.options.map((o, k) => `
+          <button class="opt ${S.answers[q.id] === k ? "selected" : ""}" data-k="${k}">
+            <span class="key">${LETTERS[k] || k + 1}</span><span>${esc(o)}</span>
+            <svg class="check" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          </button>`).join("")}</div>`;
+      } else {
+        body = `<div style="margin-top:24px">
+          <textarea class="input" id="txt" maxlength="500" placeholder="כתבו כאן...">${esc(S.answers[q.id] || "")}</textarea>
+          <div class="char-count"><span id="cc">${(S.answers[q.id] || "").length}</span>/500</div></div>`;
+      }
+      view(`
+        <div class="progress"><div style="--p:${pct}%"></div></div>
+        <div class="q-head">
+          <span class="q-count">שאלה <b>${i + 1}</b> מתוך ${qs.length}</span>
+          <span class="pill" style="font-size:12px">#${S.survey.number}</span>
+        </div>
+        <h2>${esc(q.text)}</h2>
+        ${body}
+        <div class="q-nav">
+          <button class="btn btn-ghost" id="backBtn" ${i === 0 ? "style=visibility:hidden" : ""}>→ הקודם</button>
+          <span class="hint">${q.required === false ? "לא חובה" : ""}</span>
+          <button class="btn btn-primary" id="nextBtn" ${canAdvance(q) ? "" : "disabled"}>${last ? "שליחה 🚀" : "הבא ←"}</button>
+        </div>`);
+      requestAnimationFrame(() => { const p = app.querySelector(".progress > div"); p.style.setProperty("--p", Math.round(((i + (canAdvance(q) ? 1 : 0.5)) / qs.length) * 100) + "%"); });
+
+      const next = document.getElementById("nextBtn");
+      document.getElementById("backBtn").onclick = () => { S.step--; renderQuestion(); };
+      next.onclick = () => (last ? submit() : (S.step++, renderQuestion()));
+
+      if (q.type === "choice") {
+        app.querySelectorAll(".opt").forEach((b) => (b.onclick = () => {
+          S.answers[q.id] = +b.dataset.k;
+          app.querySelectorAll(".opt").forEach((x) => x.classList.toggle("selected", x === b));
+          next.disabled = false;
+          if (!last) setTimeout(() => { if (S.step === i) { S.step++; renderQuestion(); } }, 380);
+        }));
+      } else {
+        const t = document.getElementById("txt");
+        t.oninput = () => { S.answers[q.id] = t.value; document.getElementById("cc").textContent = t.value.length; next.disabled = !canAdvance(q); };
+        setTimeout(() => t.focus({ preventScroll: true }), 300);
+      }
+    }
+
+    async function submit() {
+      const btn = document.getElementById("nextBtn");
+      btn.disabled = true; btn.textContent = "שולח...";
+      const answers = {};
+      for (const [k, v] of Object.entries(S.answers)) {
+        if (typeof v === "string") { if (v.trim()) answers[k] = v.trim(); } else answers[k] = v;
+      }
+      try {
+        const r = await API.submit(S.survey.id, answers);
+        confetti();
+        renderDone(r.results, false);
+      } catch (e) {
+        if (e.hint === "already_voted") return renderDone(null, true);
+        toast(e.message, true);
+        btn.disabled = false; btn.textContent = "שליחה 🚀";
+      }
+    }
+
+    function renderDone(results, already) {
+      const s = S.survey;
+      const choiceQs = s.questions.filter((q) => q.type === "choice");
+      const resHtml = results && choiceQs.length ? `
+        <div class="results">
+          <div class="results-head"><h3 style="margin:0">📊 מה הכיתה חושבת</h3><span class="pill">${results.total} הצביעו</span></div>
+          ${choiceQs.map((q) => `<div><h3>${esc(q.text)}</h3>${renderBars(q, results.counts[q.id])}</div>`).join("")}
+        </div>` : "";
+      view(`<div class="center">
+        ${already ? `<div class="big-emoji">🗳️</div>` : `<div class="success-ring"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>`}
+        <h2>${already ? "כבר הצבעתם השבוע!" : "תודה! ההצבעה נקלטה"}</h2>
+        <p class="lead">${already ? `כבר נקלטה הצבעה מהחיבור הזה בסקר מיטב המוחות #${s.number}. נתראה בסקר הבא 👋` : `אתם חלק ממיטב המוחות של סקר #${s.number}. נתראה בשבוע הבא 🧠`}</p>
+      </div>${resHtml}`);
+    }
+
+    // ---------- קונפטי ----------
+    function confetti() {
+      const c = document.getElementById("confetti"), ctx = c.getContext("2d");
+      c.width = innerWidth * devicePixelRatio; c.height = innerHeight * devicePixelRatio; ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      const colors = ["#a78bfa", "#22d3ee", "#f472b6", "#fbbf24", "#34d399"];
+      const P = Array.from({ length: 160 }, () => ({
+        x: innerWidth / 2 + (Math.random() - 0.5) * 120, y: innerHeight * 0.35,
+        vx: (Math.random() - 0.5) * 16, vy: -Math.random() * 16 - 4, r: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 0.3, w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, c: colors[(Math.random() * colors.length) | 0],
+      }));
+      let t = 0;
+      (function frame() {
+        ctx.clearRect(0, 0, innerWidth, innerHeight);
+        P.forEach((p) => { p.vy += 0.42; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.globalAlpha = Math.max(0, 1 - t / 160);
+          ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore(); });
+        if (++t < 170) requestAnimationFrame(frame); else ctx.clearRect(0, 0, innerWidth, innerHeight);
+      })();
+    }
+
+    boot();
+  </script>
+</body>
+</html>
