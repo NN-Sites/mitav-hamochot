@@ -98,12 +98,12 @@
   <div id="modalRoot"></div>
 
   <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
   <script src="api.js"></script>
   <script>
     const app = document.getElementById("app");
     const LETTERS = ["א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט", "י", "כ", "ל", "מ", "נ", "ס", "ע", "פ", "צ", "ק", "ר"];
-    let PW = null;
-    try { PW = sessionStorage.getItem("mm_admin"); } catch {}
+    let ME = null;
 
     function toast(msg, err) {
       const t = document.getElementById("toast");
@@ -116,45 +116,66 @@
     async function guard(fn) {
       try { return await fn(); }
       catch (e) {
-        if (/סיסמה שגויה/.test(e.message)) { logout(); toast("נדרשת התחברות מחדש", true); }
+        if (e.hint === "not_admin") renderDenied();
         else toast(e.message, true);
         throw e;
       }
     }
     function setTop(html) { document.getElementById("topActions").innerHTML = html; }
-    function logout() { PW = null; try { sessionStorage.removeItem("mm_admin"); } catch {} renderLogin(); }
+    async function logout() { await API.logout(); ME = null; renderLogin(); }
 
-    // ---------- התחברות ----------
+    // ---------- התחברות (קישור למייל) ----------
     function renderLogin() {
       setTop(`<a class="btn btn-ghost btn-sm" href="./">לדף הסקר ↗</a>`);
-      app.innerHTML = `<div class="card fade-in" style="max-width:440px;margin:40px auto 0">
+      app.innerHTML = `<div class="card fade-in" style="max-width:460px;margin:40px auto 0">
         <div class="center">
           <div class="big-emoji">🔐</div>
           <h2>כניסת מנהל</h2>
-          <p class="lead">רק למי שמנהל את הסקר.</p>
+          <p class="lead">נשלח קישור כניסה למייל. רק חשבון המנהל המורשה יכול להיכנס.</p>
         </div>
         <form id="loginForm" style="margin-top:26px">
-          <input class="input" type="password" id="pw" placeholder="סיסמה" autocomplete="current-password" required />
-          <button class="btn btn-primary" style="width:100%;margin-top:14px" id="loginBtn">כניסה</button>
-          ${API.DEMO ? `<p class="hint center" style="margin-top:14px">מצב הדגמה · סיסמה: admin1234</p>` : ""}
+          <input class="input" type="email" id="email" placeholder="כתובת מייל" autocomplete="email" dir="ltr" required />
+          <button class="btn btn-primary" style="width:100%;margin-top:14px" id="loginBtn">שלחו לי קישור כניסה ✉️</button>
+          ${API.DEMO ? `<p class="hint center" style="margin-top:14px">מצב הדגמה · כל מייל נכנס מיד</p>` : ""}
         </form></div>`;
-      const pw = document.getElementById("pw"); pw.focus();
+      const em = document.getElementById("email"); em.focus();
       document.getElementById("loginForm").onsubmit = async (e) => {
         e.preventDefault();
-        const b = document.getElementById("loginBtn"); b.disabled = true; b.textContent = "בודק...";
-        try { await API.login(pw.value); PW = pw.value; try { sessionStorage.setItem("mm_admin", PW); } catch {} renderDashboard(); }
-        catch (err) { toast(err.message, true); b.disabled = false; b.textContent = "כניסה"; pw.select(); }
+        const b = document.getElementById("loginBtn"); b.disabled = true; b.textContent = "שולח...";
+        try {
+          await API.sendLink(em.value.trim());
+          if (API.DEMO) return start();
+          app.innerHTML = `<div class="card fade-in center" style="max-width:460px;margin:40px auto 0">
+            <div class="big-emoji">📬</div><h2>בדקו את המייל</h2>
+            <p class="lead">שלחנו קישור כניסה ל-<b dir="ltr">${esc(em.value.trim())}</b>. לחצו עליו (במכשיר הזה או בכל מכשיר אחר) ותגיעו ישר ללוח הניהול.</p>
+            <button class="btn btn-ghost" style="margin-top:22px" onclick="renderLogin()">→ חזרה</button></div>`;
+        } catch (err) { toast(err.message, true); b.disabled = false; b.textContent = "שלחו לי קישור כניסה ✉️"; }
       };
+    }
+    function renderDenied() {
+      setTop(`<a class="btn btn-ghost btn-sm" href="./">לדף הסקר ↗</a>`);
+      app.innerHTML = `<div class="card fade-in center" style="max-width:460px;margin:40px auto 0">
+        <div class="big-emoji">⛔</div><h2>אין הרשאה</h2>
+        <p class="lead">החשבון <b dir="ltr">${esc(ME?.email || "")}</b> לא מורשה לנהל את הסקר.</p>
+        <button class="btn btn-ghost" style="margin-top:22px" onclick="logout()">התנתקות</button></div>`;
+    }
+    async function start() {
+      app.innerHTML = `<div class="spinner"></div>`;
+      try {
+        ME = await API.session();
+        if (!ME) return renderLogin();
+        await guard(() => API.checkAdmin());
+        renderDashboard().catch(() => {});
+      } catch {}
     }
 
     // ---------- דשבורד ----------
     async function renderDashboard() {
       setTop(`${API.DEMO ? `<span class="pill warn"><span class="dot"></span> מצב הדגמה</span>` : ""}
         <a class="btn btn-ghost btn-sm" href="./" target="_blank">לדף הסקר ↗</a>
-        <button class="btn btn-ghost btn-sm" onclick="openSettings()">⚙️</button>
-        <button class="btn btn-ghost btn-sm" onclick="logout()">יציאה</button>`);
+        <button class="btn btn-ghost btn-sm" onclick="logout()" title="${esc(ME?.email || "")}">יציאה</button>`);
       app.innerHTML = `<div class="spinner"></div>`;
-      const list = await guard(() => API.listSurveys(PW));
+      const list = await guard(() => API.listSurveys());
       const active = list.find((s) => s.is_active);
       const total = list.reduce((a, s) => a + s.responses, 0);
       app.innerHTML = `<div class="fade-in">
@@ -190,13 +211,13 @@
       </div>`;
     }
     async function toggleActive(id, a) {
-      await guard(() => API.setActive(PW, id, a));
+      await guard(() => API.setActive(id, a));
       toast(a ? "הסקר פעיל! כל סקר אחר נסגר ✅" : "הסקר נסגר");
       renderDashboard();
     }
     function delSurvey(id, n) {
       confirmModal(`למחוק את סקר #${n}?`, "כל ההצבעות שלו יימחקו לצמיתות. אי אפשר לבטל.", "מחיקה", async () => {
-        await guard(() => API.deleteSurvey(PW, id)); toast("הסקר נמחק"); renderDashboard();
+        await guard(() => API.deleteSurvey(id)); toast("הסקר נמחק"); renderDashboard();
       });
     }
 
@@ -206,7 +227,7 @@
       app.innerHTML = `<div class="spinner"></div>`;
       let responses = 0;
       if (id) {
-        const d = await guard(() => API.getSurvey(PW, id));
+        const d = await guard(() => API.getSurvey(id));
         E = JSON.parse(JSON.stringify(d.survey)); responses = d.responses.length;
       } else {
         E = { title: "", description: "", number: "", strict_ip: true, show_results: true,
@@ -297,8 +318,8 @@
         questions: E.questions.map((q) => ({ id: q.id, type: q.type, text: q.text.trim(), required: q.required, options: q.options })) };
       const b = document.getElementById("saveBtn"); b.disabled = true;
       try {
-        const id = await guard(() => API.saveSurvey(PW, payload));
-        if (activate) await guard(() => API.setActive(PW, id, true));
+        const id = await guard(() => API.saveSurvey(payload));
+        if (activate) await guard(() => API.setActive(id, true));
         toast(activate ? "נשמר והופעל! 🚀" : "נשמר ✅");
         renderDashboard();
       } catch { b.disabled = false; }
@@ -308,7 +329,7 @@
     let R = null;
     async function renderResults(id) {
       app.innerHTML = `<div class="spinner"></div>`;
-      R = await guard(() => API.getSurvey(PW, id));
+      R = await guard(() => API.getSurvey(id));
       const s = R.survey, rs = R.responses;
       const counts = {};
       s.questions.forEach((q) => { counts[q.id] = {}; rs.forEach((r) => { const v = r.answers[q.id]; if (v !== undefined) counts[q.id][v] = (counts[q.id][v] || 0) + 1; }); });
@@ -343,7 +364,7 @@
     }
     function delResp(id) {
       confirmModal("למחוק את ההצבעה?", "מי שהצביע יוכל להצביע שוב מאותו חיבור.", "מחיקה", async () => {
-        await guard(() => API.deleteResponse(PW, id)); toast("ההצבעה נמחקה"); renderResults(R.survey.id);
+        await guard(() => API.deleteResponse(id)); toast("ההצבעה נמחקה"); renderResults(R.survey.id);
       });
     }
     function exportCsv() {
@@ -364,21 +385,7 @@
           <div class="row" style="justify-content:center;margin-top:24px"><button class="btn btn-danger" id="okBtn">${esc(okLabel)}</button><button class="btn btn-ghost" onclick="closeModal()">ביטול</button></div></div></div>`;
       document.getElementById("okBtn").onclick = async () => { closeModal(); try { await onOk(); } catch {} };
     }
-    function openSettings() {
-      document.getElementById("modalRoot").innerHTML = `<div class="modal-bg" onclick="if(event.target===this)closeModal()">
-        <form class="card modal fade-in" id="pwForm"><h2>החלפת סיסמה</h2><p class="lead" style="margin-bottom:20px">מומלץ להחליף את סיסמת ברירת המחדל.</p>
-          <label class="field"><span>סיסמה חדשה</span><input class="input" type="password" id="np1" minlength="6" required autocomplete="new-password"></label>
-          <label class="field"><span>שוב, ליתר ביטחון</span><input class="input" type="password" id="np2" minlength="6" required autocomplete="new-password"></label>
-          <div class="row"><button class="btn btn-primary">שמירה</button><button type="button" class="btn btn-ghost" onclick="closeModal()">ביטול</button></div></form></div>`;
-      document.getElementById("pwForm").onsubmit = async (e) => {
-        e.preventDefault();
-        const a = document.getElementById("np1").value, b = document.getElementById("np2").value;
-        if (a !== b) return toast("הסיסמאות לא תואמות", true);
-        try { await guard(() => API.changePassword(PW, a)); PW = a; try { sessionStorage.setItem("mm_admin", a); } catch {} closeModal(); toast("הסיסמה עודכנה 🔐"); } catch {}
-      };
-    }
-
-    PW ? renderDashboard().catch(() => {}) : renderLogin();
+    start();
   </script>
 </body>
 </html>

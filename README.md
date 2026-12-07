@@ -13,9 +13,14 @@
 
 1. נכנסים ל-[supabase.com](https://supabase.com) → **New project** (חינם).
 2. בפרויקט: **SQL Editor** → **New query** → מדביקים את כל התוכן של `supabase/schema.sql` → **Run**.
-3. **Project Settings → API**: מעתיקים את **Project URL** ואת ה-**anon / publishable key**.
-4. מדביקים אותם ב-`config.js`.
-5. נכנסים ל-`admin.html` עם הסיסמה `admin1234` → ⚙️ → **מחליפים סיסמה מיד**.
+3. **Project Settings → API**: מעתיקים את **Project URL** ואת ה-**publishable key** ומדביקים ב-`config.js`.
+   ⚠️ את ה-**secret key** אף פעם לא שמים באתר.
+4. קובעים מי המנהל — ב-SQL Editor מריצים (עם המייל שלכם):
+   ```sql
+   update public.admin_settings set admin_email = 'YOUR_EMAIL' where id = 1;
+   ```
+5. **Authentication → URL Configuration**: ב-**Site URL** וב-**Redirect URLs** שמים את הכתובת של `admin.html` באתר.
+6. נכנסים ל-`admin.html`, מקלידים את המייל ולוחצים על הקישור שמגיע — וזהו. כל מייל אחר יקבל "אין הרשאה".
 
 עד שממלאים את `config.js` האתר עובד ב"מצב הדגמה" (הכול נשמר רק בדפדפן שלכם).
 
