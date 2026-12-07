@@ -107,9 +107,11 @@
             <svg class="check" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
           </button>`).join("")}</div>`;
       } else {
+        const max = q.long ? 1000 : 120, v = esc(S.answers[q.id] || "");
         body = `<div style="margin-top:24px">
-          <textarea class="input" id="txt" maxlength="500" placeholder="כתבו כאן...">${esc(S.answers[q.id] || "")}</textarea>
-          <div class="char-count"><span id="cc">${(S.answers[q.id] || "").length}</span>/500</div></div>`;
+          ${q.long ? `<textarea class="input" id="txt" maxlength="${max}" placeholder="כתבו כאן...">${v}</textarea>`
+                   : `<input class="input" id="txt" maxlength="${max}" placeholder="תשובה קצרה..." value="${v}" autocomplete="off">`}
+          <div class="char-count"><span id="cc">${(S.answers[q.id] || "").length}</span>/${max}</div></div>`;
       }
       view(`
         <div class="progress"><div style="--p:${pct}%"></div></div>
@@ -140,6 +142,7 @@
       } else {
         const t = document.getElementById("txt");
         t.oninput = () => { S.answers[q.id] = t.value; document.getElementById("cc").textContent = t.value.length; next.disabled = !canAdvance(q); };
+        if (!q.long) t.onkeydown = (e) => { if (e.key === "Enter" && !next.disabled) { e.preventDefault(); next.click(); } };
         setTimeout(() => t.focus({ preventScroll: true }), 300);
       }
     }

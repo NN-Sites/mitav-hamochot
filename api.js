@@ -29,39 +29,23 @@ window.API = (() => {
     return body;
   }
 
-  // אדמין: התחברות עם Supabase Auth (קישור למייל)
-  let sb = null;
-  const client = () => (sb ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
-  }));
-  async function arpc(fn, params = {}) {
-    const { data, error } = await client().rpc(fn, params);
-    if (error) { const e = new Error(error.message); e.hint = error.hint; throw e; }
-    return data;
-  }
-
   const remote = {
     getActive: () => rpc("get_active_survey", { p_device: deviceId() }),
     submit: (id, answers) => rpc("submit_vote", { p_survey_id: id, p_answers: answers, p_device: deviceId() }),
-    async session() { const { data } = await client().auth.getSession(); return data.session ? { email: data.session.user.email } : null; },
-    async sendLink(email) {
-      const { error } = await client().auth.signInWithOtp({ email, options: { emailRedirectTo: location.href.split("#")[0].split("?")[0] } });
-      if (error) throw new Error(/rate/i.test(error.message) ? "נשלחו יותר מדי מיילים. חכו כמה דקות ונסו שוב." : error.message);
-    },
-    async logout() { await client().auth.signOut(); },
-    checkAdmin: () => arpc("admin_login"),
-    listSurveys: () => arpc("admin_list_surveys"),
-    getSurvey: (id) => arpc("admin_get_survey", { p_survey_id: id }),
-    saveSurvey: (s) => arpc("admin_save_survey", { p_survey: s }),
-    setActive: (id, a) => arpc("admin_set_active", { p_survey_id: id, p_active: a }),
-    deleteSurvey: (id) => arpc("admin_delete_survey", { p_survey_id: id }),
-    deleteResponse: (id) => arpc("admin_delete_response", { p_response_id: id }),
+    login: (pw) => rpc("admin_login", { p_password: pw }),
+    listSurveys: (pw) => rpc("admin_list_surveys", { p_password: pw }),
+    getSurvey: (pw, id) => rpc("admin_get_survey", { p_password: pw, p_survey_id: id }),
+    saveSurvey: (pw, s) => rpc("admin_save_survey", { p_password: pw, p_survey: s }),
+    setActive: (pw, id, a) => rpc("admin_set_active", { p_password: pw, p_survey_id: id, p_active: a }),
+    deleteSurvey: (pw, id) => rpc("admin_delete_survey", { p_password: pw, p_survey_id: id }),
+    deleteResponse: (pw, id) => rpc("admin_delete_response", { p_password: pw, p_response_id: id }),
+    changePassword: (pw, np) => rpc("admin_change_password", { p_password: pw, p_new_password: np }),
   };
 
   // ---------- מצב הדגמה (localStorage) ----------
   const KEY = "mm_demo_db";
   const seed = () => ({
-    nextId: 2, nextResp: 1, responses: [],
+    nextId: 2, nextResp: 1, password: "demo1234", responses: [],
     surveys: [{
       id: 1, number: 1, title: "סקר הכיתה הגדול", description: "סקר קצר של 30 שניות. אנונימי לגמרי — בלי שמות.",
       is_active: true, strict_ip: true, show_results: true, created_at: new Date().toISOString(),
@@ -76,8 +60,7 @@ window.API = (() => {
   const save = (d) => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch {} };
   const wait = (v) => new Promise((r) => setTimeout(() => r(v), 250));
   const DEMO_IP = "demo00";
-  const SKEY = "mm_demo_session";
-  const check = () => { try { if (localStorage.getItem(SKEY)) return; } catch {} const e = new Error("אין הרשאת ניהול לחשבון הזה"); e.hint = "not_admin"; throw e; };
+  const check = (d, pw) => { if (pw !== d.password) throw new Error("סיסמה שגויה"); };
   const results = (d, s) => {
     const rs = d.responses.filter((r) => r.survey_id === s.id);
     const counts = {};
@@ -105,23 +88,20 @@ window.API = (() => {
       save(d);
       return wait({ ok: true, results: s.show_results ? results(d, s) : null });
     },
-    async session() { try { const e = localStorage.getItem(SKEY); return e ? { email: e } : null; } catch { return null; } },
-    async sendLink(email) { try { localStorage.setItem(SKEY, email); } catch {} return wait(null); },
-    async logout() { try { localStorage.removeItem(SKEY); } catch {} },
-    async checkAdmin() { check(); return wait(true); },
-    async listSurveys() {
-      const d = load(); check();
+    async login(pw) { const d = load(); check(d, pw); return wait(true); },
+    async listSurveys(pw) {
+      const d = load(); check(d, pw);
       return wait(d.surveys.slice().sort((a, b) => b.number - a.number).map((s) => ({
         id: s.id, number: s.number, title: s.title, is_active: s.is_active, strict_ip: s.strict_ip, show_results: s.show_results,
         created_at: s.created_at, question_count: s.questions.length, responses: d.responses.filter((r) => r.survey_id === s.id).length,
       })));
     },
-    async getSurvey(id) {
-      const d = load(); check(); const s = d.surveys.find((x) => x.id === id);
+    async getSurvey(pw, id) {
+      const d = load(); check(d, pw); const s = d.surveys.find((x) => x.id === id);
       return wait({ survey: s, responses: d.responses.filter((r) => r.survey_id === id).reverse().map((r) => ({ id: r.id, created_at: r.created_at, ip_tag: r.ip_hash.slice(0, 6), answers: r.answers })) });
     },
-    async saveSurvey(s) {
-      const d = load(); check();
+    async saveSurvey(pw, s) {
+      const d = load(); check(d, pw);
       if (!s.id) {
         const id = d.nextId++;
         d.surveys.push({ ...s, id, number: s.number || Math.max(0, ...d.surveys.map((x) => x.number)) + 1, is_active: false, created_at: new Date().toISOString() });
@@ -130,13 +110,14 @@ window.API = (() => {
       const i = d.surveys.findIndex((x) => x.id === s.id); d.surveys[i] = { ...d.surveys[i], ...s, number: s.number || d.surveys[i].number };
       save(d); return wait(s.id);
     },
-    async setActive(id, a) {
-      const d = load(); check();
+    async setActive(pw, id, a) {
+      const d = load(); check(d, pw);
       d.surveys.forEach((s) => { if (s.id === id) s.is_active = a; else if (a) s.is_active = false; });
       save(d); return wait(null);
     },
-    async deleteSurvey(id) { const d = load(); check(); d.surveys = d.surveys.filter((s) => s.id !== id); d.responses = d.responses.filter((r) => r.survey_id !== id); save(d); return wait(null); },
-    async deleteResponse(id) { const d = load(); check(); d.responses = d.responses.filter((r) => r.id !== id); save(d); return wait(null); },
+    async deleteSurvey(pw, id) { const d = load(); check(d, pw); d.surveys = d.surveys.filter((s) => s.id !== id); d.responses = d.responses.filter((r) => r.survey_id !== id); save(d); return wait(null); },
+    async deleteResponse(pw, id) { const d = load(); check(d, pw); d.responses = d.responses.filter((r) => r.id !== id); save(d); return wait(null); },
+    async changePassword(pw, np) { const d = load(); check(d, pw); if ((np || "").length < 6) throw new Error("הסיסמה החדשה קצרה מדי (לפחות 6 תווים)"); d.password = np; save(d); return wait(null); },
   };
 
   return { DEMO, ...(DEMO ? demo : remote) };
